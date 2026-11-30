@@ -40,6 +40,28 @@ interface CanalPagos {
   diferenciaRedondeo: number;
   pagosDivididos: number;
   condicionesCredito: { condicion: string; ventas: number; monto: number }[];
+  /** Pagos web (VTEX) por pasarela: Transbank / Mercado Pago y débito, crédito u otro. null si el canal no tiene. */
+  pasarelas?: Pasarelas | null;
+}
+interface DetallePasarela {
+  tipo: "debito" | "credito" | "otro";
+  nombre: string;
+  pagos: number;
+  monto: number;
+  porcentajePasarela: number;
+  porcentajeTotal: number;
+}
+interface Pasarela {
+  pasarela: string;
+  nombre: string;
+  pagos: number;
+  monto: number;
+  porcentaje: number;
+  detalle: DetallePasarela[];
+}
+interface Pasarelas {
+  pasarelas: Pasarela[];
+  total: { pagos: number; monto: number; porcentaje: number };
 }
 interface Observacion {
   canal: string;
@@ -164,6 +186,57 @@ const filasDocs = (d: Record<Doc, Cifra>) =>
   (Object.keys(NOMBRE_DOC) as Doc[]).filter((k) => k !== "sin_documento" || d[k].ventas > 0).map((k) => ({ nombre: NOMBRE_DOC[k], n: d[k].ventas, monto: d[k].monto }));
 const filasMedios = (m: Medio[]) => m.map((x) => ({ nombre: x.nombre, n: x.pagos, monto: x.monto }));
 
+/**
+ * Tienda web: quién cobró (Transbank o Mercado Pago) y con qué tarjeta, con el
+ * % dentro de cada pasarela y sobre el total de pagos web (30-11-2026).
+ */
+function TablaPasarelas({ p }: { p: Pasarelas }) {
+  const pct = (v: number) => (v ? formatoPorcentaje(v) : "–");
+  return (
+    <Table size="small" sx={tablaSx}>
+      <Columnas anchos={[34, 12, 22, 16, 16]} />
+      <TableHead>
+        <TableRow>
+          <TableCell>Pasarela / medio</TableCell>
+          <TableCell align="right">Pagos</TableCell>
+          <TableCell align="right">Monto</TableCell>
+          <TableCell align="right">% de la pasarela</TableCell>
+          <TableCell align="right">% del total web</TableCell>
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {p.pasarelas.map((x) => (
+          <React.Fragment key={x.pasarela}>
+            <TableRow sx={{ "& td": { fontWeight: 700, bgcolor: "action.hover" } }}>
+              <TableCell>{x.nombre}</TableCell>
+              <TableCell align="right" sx={cifraSx}>{cantidad(x.pagos)}</TableCell>
+              <TableCell align="right" sx={cifraSx}>{formatoPesos(x.monto)}</TableCell>
+              <TableCell align="right" sx={cifraSx}>{x.monto ? formatoPorcentaje(100) : "–"}</TableCell>
+              <TableCell align="right" sx={cifraSx}>{pct(x.porcentaje)}</TableCell>
+            </TableRow>
+            {x.detalle.map((d) => (
+              <TableRow key={`${x.pasarela}-${d.tipo}`} sx={d.pagos === 0 ? { "& td": { color: tinta.tenue } } : undefined}>
+                <TableCell sx={{ pl: 3 }}>{d.nombre}</TableCell>
+                <TableCell align="right" sx={cifraSx}>{cantidad(d.pagos)}</TableCell>
+                <TableCell align="right" sx={cifraSx}>{formatoPesos(d.monto)}</TableCell>
+                <TableCell align="right" sx={cifraSx}>{pct(d.porcentajePasarela)}</TableCell>
+                <TableCell align="right" sx={cifraSx}>{pct(d.porcentajeTotal)}</TableCell>
+              </TableRow>
+            ))}
+          </React.Fragment>
+        ))}
+        <TableRow sx={{ "& td": { fontWeight: 750, borderTop: `1.5px solid ${tinta.secundaria}` } }}>
+          <TableCell>Total pagos web</TableCell>
+          <TableCell align="right" sx={cifraSx}>{cantidad(p.total.pagos)}</TableCell>
+          <TableCell align="right" sx={cifraSx}>{formatoPesos(p.total.monto)}</TableCell>
+          <TableCell />
+          <TableCell align="right" sx={cifraSx}>{pct(p.total.porcentaje)}</TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
+  );
+}
+
 function SeccionCanal({ c, observaciones }: { c: CanalPagos; observaciones: Observacion[] }) {
   const notas: React.ReactNode[] = observaciones.map((o) => o.texto);
   if (c.pagosDivididos > 0) notas.push(`${cantidad(c.pagosDivididos)} ventas se pagaron con más de un medio: hay ${cantidad(c.pagos)} pagos para ${cantidad(c.ventas)} ventas.`);
@@ -190,6 +263,18 @@ function SeccionCanal({ c, observaciones }: { c: CanalPagos; observaciones: Obse
           <TablaCifras etiqueta="Medio de pago" unidad="Pagos" filas={filasMedios(c.medios)} total={{ n: c.pagos, monto: c.pagosMonto }} cargando={false} />
         </Box>
       </Box>
+      {c.pasarelas && (
+        <Box sx={{ mt: 2.5 }}>
+          <Typography sx={{ fontSize: 13.5, fontWeight: 750, mb: 0.25 }}>¿Quién cobró? Transbank y Mercado Pago</Typography>
+          <Typography sx={{ fontSize: 12, color: tinta.secundaria, mb: 1 }}>
+            Pagos web aprobados por pasarela y tipo de tarjeta. En Mercado Pago, VTEX no informa si fue débito, crédito o saldo de la cuenta: solo los pagos en
+            cuotas se cuentan como crédito; el resto queda en «sin detalle».
+          </Typography>
+          <Box sx={{ overflowX: "auto" }}>
+            <TablaPasarelas p={c.pasarelas} />
+          </Box>
+        </Box>
+      )}
       {notas.length > 0 && (
         <Box component="ul" sx={{ m: 0, mt: 1.5, pl: 2.5, color: tinta.secundaria, fontSize: 12.5 }}>
           {notas.map((t, i) => (
@@ -269,6 +354,18 @@ export default function InformePagos() {
             "Estado en finanzas": f.estadoFinanzas ?? "",
           })),
         },
+        ...visibles
+          .filter((c) => c.pasarelas)
+          .map((c) => ({
+            nombre: `Pasarelas ${c.canal}`.slice(0, 31),
+            filas: [
+              ...c.pasarelas!.pasarelas.flatMap((x) => [
+                ...x.detalle.map((d) => ({ Canal: c.nombre, Pasarela: x.nombre, Medio: d.nombre, Pagos: d.pagos, Monto: d.monto, "% de la pasarela": d.porcentajePasarela, "% del total web": d.porcentajeTotal })),
+                { Canal: c.nombre, Pasarela: x.nombre, Medio: "Subtotal", Pagos: x.pagos, Monto: x.monto, "% de la pasarela": 100, "% del total web": x.porcentaje },
+              ]),
+              { Canal: c.nombre, Pasarela: "Total pagos web", Medio: "", Pagos: c.pasarelas!.total.pagos, Monto: c.pasarelas!.total.monto, "% de la pasarela": "", "% del total web": c.pasarelas!.total.porcentaje },
+            ],
+          })),
         { nombre: "Observaciones", filas: r.observaciones.map((o) => ({ Canal: o.canal, Pedido: o.ref, Folio: o.folio ?? "", Monto: o.monto, Observación: o.texto })) },
       ]);
     } finally {
