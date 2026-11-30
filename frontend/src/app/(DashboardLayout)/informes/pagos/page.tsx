@@ -237,8 +237,11 @@ function TablaPasarelas({ p }: { p: Pasarelas }) {
   );
 }
 
-function SeccionCanal({ c, observaciones }: { c: CanalPagos; observaciones: Observacion[] }) {
-  const notas: React.ReactNode[] = observaciones.map((o) => o.texto);
+/* Sin la lista de observaciones por venta («La venta SALE-… tiene solo $…
+   pagados en finanzas»): no le sirve a quien lee el informe (Yoni, 30-11).
+   Quedan las notas que explican los totales del canal. */
+function SeccionCanal({ c }: { c: CanalPagos }) {
+  const notas: React.ReactNode[] = [];
   if (c.pagosDivididos > 0) notas.push(`${cantidad(c.pagosDivididos)} ventas se pagaron con más de un medio: hay ${cantidad(c.pagos)} pagos para ${cantidad(c.ventas)} ventas.`);
   if (c.diferenciaRedondeo !== 0) notas.push(`Los pagos suman ${formatoPesos(c.pagosMonto)} y los documentos ${formatoPesos(c.total)} (diferencia de ${formatoPesos(c.diferenciaRedondeo)} por redondeo).`);
   return (
@@ -477,7 +480,7 @@ export default function InformePagos() {
           </Panel>
         )}
 
-        {!cargando && r && visibles.map((c) => <SeccionCanal key={c.canal} c={c} observaciones={r.observaciones.filter((o) => o.canal === c.canal)} />)}
+        {!cargando && r && visibles.map((c) => <SeccionCanal key={c.canal} c={c} />)}
 
         {filtros.canal === "todos" && r && !cargando && (
           <Panel titulo="Total general" descripcion={`${cantidad(r.total.ventas)} ventas · ${formatoPesos(r.total.total)}`} sx={{ mb: 2 }}>
