@@ -5,6 +5,7 @@ import Header from "@/app/(DashboardLayout)/layout/header/Header";
 import Sidebar from "@/app/(DashboardLayout)/layout/sidebar/Sidebar";
 import FloatingHelpAgent from "@/components/agent/FloatingHelpAgent";
 import { BarraMovilProvider } from "@/app/(DashboardLayout)/layout/header/BarraMovil";
+import PermisosProvider from "@/app/(DashboardLayout)/layout/permisos/PermisosProvider";
 
 const MainWrapper = styled("div")(() => ({
   display: "flex",
@@ -41,6 +42,8 @@ export default function RootLayout({ children }: Props) {
 
   return (
     // BarraMovilProvider: las vistas fijan el título y subtítulo de la barra de celular (ver BarraMovil.tsx).
+    // PermisosProvider: menú y páginas según los permisos por página del usuario (layout/permisos).
+    <PermisosProvider>
     <BarraMovilProvider>
     <MainWrapper className="mainwrapper">
       <Sidebar />
@@ -61,5 +64,6 @@ export default function RootLayout({ children }: Props) {
       <FloatingHelpAgent />
     </MainWrapper>
     </BarraMovilProvider>
+    </PermisosProvider>
   );
 }
