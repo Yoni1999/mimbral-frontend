@@ -7,6 +7,7 @@ import {
   IconTrendingUp,
   IconChartLine,
   IconChartDonut,
+  IconClockHour4,
   IconUsers,
   IconCategory2,
   IconPackage,
@@ -74,6 +75,7 @@ export const MODULOS: Modulo[] = [
           { titulo: "Resumen de ventas", href: "/utilities/ventas/resumen-ventas", icon: IconChartLine },
           { titulo: "Ventas por canal", href: "/utilities/ventas/ventas-por-canal", icon: IconChartDonut },
           { titulo: "Ventas por vendedor", href: "/utilities/ventas/ventas-por-vendedor", icon: IconUsers },
+          { titulo: "Ventas por hora", href: "/utilities/ventas/ventas-por-hora", icon: IconClockHour4 },
         ],
       },
       {
