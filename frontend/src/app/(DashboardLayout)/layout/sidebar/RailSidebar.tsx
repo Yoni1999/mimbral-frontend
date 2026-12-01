@@ -13,7 +13,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Box, Typography, keyframes } from "@mui/material";
 import SidebarUserMenu from "./SidebarUserMenu";
-import { MODULOS, Modulo, Pagina, esRutaActiva, moduloActivo } from "./MenuItems";
+import { MODULOS, filtrarModulos, Modulo, Pagina, esRutaActiva, moduloActivo } from "./MenuItems";
+import { usePermisos } from "../permisos/PermisosProvider";
 import Desplegable from "./Desplegable";
 
 export const ANCHO_RAIL = 84;
@@ -66,6 +67,9 @@ function filaRail(p: Pagina, path: string, hijo: boolean) {
 export default function RailSidebar() {
   const path = usePathname() ?? "";
   const activo = moduloActivo(path);
+  // Solo los módulos y páginas que el usuario puede ver (permisos por página).
+  const { puedeVer } = usePermisos();
+  const modulosVisibles = React.useMemo(() => filtrarModulos(MODULOS, puedeVer), [puedeVer]);
   const [abierto, setAbierto] = useState<Modulo | null>(null);
   const railRef = useRef<HTMLElement>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -193,7 +197,7 @@ export default function RailSidebar() {
             "&::-webkit-scrollbar": { width: 0 },
           }}
         >
-          {MODULOS.map((m) => {
+          {modulosVisibles.map((m) => {
             const Icono = m.icon;
             const esActivo = activo?.id === m.id;
             const esAbierto = abierto?.id === m.id;

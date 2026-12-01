@@ -217,6 +217,29 @@ export const MODULOS: Modulo[] = [
   },
 ];
 
+/**
+ * El menú que le corresponde al usuario (permisos por página, 01-12-2026): se
+ * quitan las páginas que no puede ver, los desplegables y grupos que quedan
+ * vacíos y los módulos sin ninguna página. Un módulo sin submenú (Inicio,
+ * Sugerencias) se muestra si puede ver su propia ruta.
+ */
+export function filtrarModulos(modulos: Modulo[], puedeVer: (href?: string) => boolean): Modulo[] {
+  return modulos
+    .map((m) => {
+      if (!m.grupos) return puedeVer(m.href) ? m : null;
+      const grupos = m.grupos
+        .map((g) => ({
+          ...g,
+          paginas: g.paginas
+            .map((p) => (p.hijos ? { ...p, hijos: p.hijos.filter((h) => puedeVer(h.href)) } : p))
+            .filter((p) => (p.hijos ? p.hijos.length > 0 : puedeVer(p.href))),
+        }))
+        .filter((g) => g.paginas.length > 0);
+      return grupos.length ? { ...m, grupos } : null;
+    })
+    .filter((m): m is Modulo => m !== null);
+}
+
 /** Activo = ruta exacta, o la ruta actual vive dentro de esa página. */
 export function esRutaActiva(href: string | undefined, path: string): boolean {
   if (!href) return false;

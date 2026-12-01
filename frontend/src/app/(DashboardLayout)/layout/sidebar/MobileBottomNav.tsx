@@ -16,7 +16,8 @@ import { usePathname } from "next/navigation";
 import { Box, Typography } from "@mui/material";
 import { IconHome2, IconLayoutGrid, IconSparkles, IconMenu2, IconChevronRight, IconChevronLeft, IconUserCircle } from "@tabler/icons-react";
 import SidebarUserMenu from "./SidebarUserMenu";
-import { MODULOS, Modulo, esRutaActiva, moduloActivo } from "./MenuItems";
+import { MODULOS, filtrarModulos, Modulo, esRutaActiva, moduloActivo } from "./MenuItems";
+import { usePermisos } from "../permisos/PermisosProvider";
 import Desplegable from "./Desplegable";
 
 const AZUL = "#1d4ed8";
@@ -61,6 +62,9 @@ const iconoFila = (activa: boolean) => ({
 export default function MobileBottomNav() {
   const path = usePathname() ?? "";
   const activo = moduloActivo(path);
+  // Solo los módulos y páginas que el usuario puede ver (permisos por página).
+  const { puedeVer } = usePermisos();
+  const modulosVisibles = React.useMemo(() => filtrarModulos(MODULOS, puedeVer), [puedeVer]);
   const [hoja, setHoja] = useState<Hoja>(null);
   const [modulo, setModulo] = useState<Modulo | null>(null);
 
@@ -139,7 +143,7 @@ export default function MobileBottomNav() {
             <>
               <Typography sx={{ fontSize: 22, fontWeight: 700, color: "#111827", px: 1, mb: 1.5 }}>Módulos</Typography>
               <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-                {MODULOS.map((m) => {
+                {modulosVisibles.map((m) => {
                   const Icono = m.icon;
                   const esActivo = activo?.id === m.id;
                   const contenido = (
