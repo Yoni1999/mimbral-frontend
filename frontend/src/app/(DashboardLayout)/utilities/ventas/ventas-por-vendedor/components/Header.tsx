@@ -46,12 +46,18 @@ export interface Vendedor {
 interface Props {
   filtros: Filters;
   setFiltros: React.Dispatch<React.SetStateAction<Filters>>;
+  /** Nombre de la vista cuando no hay vendedor (por omisión «Ventas por vendedor»). */
+  titulo?: string;
+  /** Sin «Comparar con» (vistas que no muestran variaciones). */
+  sinComparacion?: boolean;
+  /** Texto del selector de vendedor vacío. */
+  placeholderVendedor?: string;
 }
 
 /** Barra de filtros de Ventas por vendedor. Cada cambio se aplica al
  *  instante. El vendedor se busca por nombre en la lista de los canales con
  *  vendedores (o del canal elegido); sin vendedor se ven los totales. */
-const HeaderVendedor: React.FC<Props> = ({ filtros, setFiltros }) => {
+const HeaderVendedor: React.FC<Props> = ({ filtros, setFiltros, titulo = "Ventas por vendedor", sinComparacion = false, placeholderVendedor = "Todos los vendedores" }) => {
   const [vendedores, setVendedores] = React.useState<Vendedor[]>([]);
   const [cargandoVendedores, setCargandoVendedores] = React.useState(false);
   const [filtrosAnchor, setFiltrosAnchor] = React.useState<HTMLElement | null>(null);
@@ -99,7 +105,7 @@ const HeaderVendedor: React.FC<Props> = ({ filtros, setFiltros }) => {
 
   // Celular: el vendedor (o el nombre de la vista) y el período · canal van en la barra de arriba.
   useBarraMovil({
-    titulo: vendedor ? vendedor.nombre : "Ventas por vendedor",
+    titulo: vendedor ? vendedor.nombre : titulo,
     subtitulo: `${rango} · ${vendedor ? vendedor.cargo || nombreCanal(vendedor.canal) : filtros.canal ? nombreCanal(filtros.canal) : "Todos los vendedores"}`,
   });
 
@@ -154,7 +160,7 @@ const HeaderVendedor: React.FC<Props> = ({ filtros, setFiltros }) => {
         renderInput={(params) => (
           <TextField
             {...params}
-            placeholder="Todos los vendedores"
+            placeholder={placeholderVendedor}
             inputProps={{ ...params.inputProps, "aria-label": "Vendedor" }}
             sx={{ "& .MuiOutlinedInput-root": { ...controlSx, py: "0 !important" } }}
           />
@@ -166,11 +172,11 @@ const HeaderVendedor: React.FC<Props> = ({ filtros, setFiltros }) => {
   // Hoja de filtros de celular (la abre el botón de la barra de período).
   const hojaMovil = (
     // Cada cambio se aplica al instante; "Listo" cierra.
-    <HojaFiltros abierta={!!filtrosAnchor} onCerrar={() => setFiltrosAnchor(null)} descripcion="Canal, vendedor y contra qué período se calculan las variaciones.">
+    <HojaFiltros abierta={!!filtrosAnchor} onCerrar={() => setFiltrosAnchor(null)} descripcion={sinComparacion ? "Canal y vendedor." : "Canal, vendedor y contra qué período se calculan las variaciones."}>
       <EtiquetaHoja>Canal y vendedor</EtiquetaHoja>
       {selectores}
-      <EtiquetaHoja>Comparar con</EtiquetaHoja>
-      <FormControl fullWidth size="small">
+      {!sinComparacion && <EtiquetaHoja>Comparar con</EtiquetaHoja>}
+      {!sinComparacion && <FormControl fullWidth size="small">
         <Select
           value={filtros.modoComparacion}
           displayEmpty
@@ -184,7 +190,7 @@ const HeaderVendedor: React.FC<Props> = ({ filtros, setFiltros }) => {
             </MenuItem>
           ))}
         </Select>
-      </FormControl>
+      </FormControl>}
     </HojaFiltros>
   );
 
@@ -233,7 +239,7 @@ const HeaderVendedor: React.FC<Props> = ({ filtros, setFiltros }) => {
           )}
           <Box sx={{ minWidth: 0 }}>
             <Typography noWrap sx={{ fontSize: 16, fontWeight: 800, color: tinta.primaria, letterSpacing: "-0.01em", lineHeight: 1.2 }}>
-              {vendedor ? vendedor.nombre : "Ventas por vendedor"}
+              {vendedor ? vendedor.nombre : titulo}
             </Typography>
             <Typography noWrap sx={{ fontSize: 11.5, color: tinta.secundaria }}>
               <strong style={{ color: tinta.primaria }}>
@@ -267,7 +273,7 @@ const HeaderVendedor: React.FC<Props> = ({ filtros, setFiltros }) => {
             soloIcono
           />
 
-          <Button
+          {!sinComparacion && <Button
             variant="outlined"
             startIcon={<IconoFiltros activos={!!filtros.canal || !!filtros.vendedorEmpresa} />}
             onClick={(e) => setFiltrosAnchor(e.currentTarget)}
@@ -285,7 +291,7 @@ const HeaderVendedor: React.FC<Props> = ({ filtros, setFiltros }) => {
             }}
           >
             <span className="boton-texto">Filtros</span>
-          </Button>
+          </Button>}
 
           <BotonLimpiar onClick={limpiar} disabled={enEstadoInicial} />
         </Stack>

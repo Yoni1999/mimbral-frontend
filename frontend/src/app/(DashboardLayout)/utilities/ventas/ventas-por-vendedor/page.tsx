@@ -25,6 +25,14 @@ import {
   pestanasSx,
 } from "../components/estilo";
 import ListaClientes from "../components/detalle/ListaClientes";
+import FiltrosClientes, {
+  FILTRO_CLIENTES_INICIAL,
+  FiltroClientes,
+  etiquetaCategorias,
+  filtrosDeCategorias,
+  modoDeFiltro,
+  useCategoriasCatalogo,
+} from "../components/detalle/FiltrosClientes";
 import { useDetalleTarjetas } from "../components/detalle/useDetalleTarjetas";
 import {
   conPeriodoRapido,
@@ -207,6 +215,23 @@ const VentasVendedorPage: React.FC = () => {
   ];
   const detalleTarjetas = useDetalleTarjetas(filtrosDetalle, etiquetasDetalle);
 
+  // Pestaña Clientes: categorías del catálogo y top N / búsqueda por RUT.
+  const [filtroClientes, setFiltroClientes] = useEstadoVista<FiltroClientes>(
+    "ventas-por-vendedor:clientes",
+    () => FILTRO_CLIENTES_INICIAL,
+    { restaurar: (g) => ({ ...FILTRO_CLIENTES_INICIAL, ...g }) },
+  );
+  const categoriasCatalogo = useCategoriasCatalogo(!enVentas);
+  const modoClientes = modoDeFiltro(filtroClientes);
+  const filtrosClientes = {
+    ...filtrosDetalle,
+    ...filtrosDeCategorias(filtroClientes),
+  };
+  const etiquetasClientes = [
+    ...etiquetasDetalle,
+    etiquetaCategorias(filtroClientes, categoriasCatalogo.datos),
+  ];
+
   return (
     <PageContainer
       title="Ventas por vendedor"
@@ -225,10 +250,26 @@ const VentasVendedorPage: React.FC = () => {
         </Tabs>
 
         {pestana.valor === "clientes" ? (
-          <ListaClientes
-            filtros={filtrosDetalle}
-            etiquetas={etiquetasDetalle}
-          />
+          <>
+            <FiltrosClientes
+              valor={filtroClientes}
+              onCambiar={setFiltroClientes}
+              categorias={categoriasCatalogo.datos}
+              cargandoCategorias={categoriasCatalogo.cargando}
+            />
+            <ListaClientes
+              filtros={filtrosClientes}
+              etiquetas={etiquetasClientes}
+              modo={modoClientes}
+              titulo={
+                modoClientes?.tipo === "top"
+                  ? `Top ${modoClientes.top} clientes`
+                  : modoClientes?.tipo === "rut"
+                    ? "Cliente por RUT"
+                    : "Clientes"
+              }
+            />
+          </>
         ) : (
           <>
             <Grid container spacing={2}>
