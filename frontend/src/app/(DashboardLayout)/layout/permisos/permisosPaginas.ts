@@ -38,6 +38,7 @@ export const PERMISO_POR_PAGINA: Record<string, string> = {
   "/informes/ventas-productos-por-canal": "analytics:informes:ventas-productos-por-canal:read",
   "/informes/marcas": "analytics:informes:marcas:read",
   "/informes/pagos": "analytics:informes:pagos:read",
+  "/informes/clientes-por-vendedor": "analytics:informes:clientes-vendedor:read",
   "/informes/mas-vendidos-mercado-libre": "analytics:informes:ml-mas-vendidos:read",
   "/informes/reposicion-mercado-libre": "analytics:informes:ml-reposicion:read",
   "/informes/mercado-libre/rentabilidad": "analytics:informes:ml-rentabilidad:read",

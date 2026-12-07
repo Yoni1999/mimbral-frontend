@@ -28,6 +28,7 @@ import {
   IconTrophy,
   IconTags,
   IconCreditCard,
+  IconUserSearch,
   IconPackageImport,
   IconCash,
   IconClockDollar,
@@ -158,6 +159,7 @@ export const MODULOS: Modulo[] = [
           { titulo: "Ventas de productos por canal y marca", href: "/informes/ventas-productos-por-canal", icon: IconChartDonut },
           { titulo: "Marcas en Mercado Libre y Falabella", href: "/informes/marcas", icon: IconTags },
           { titulo: "Ventas por canal y medio de pago", href: "/informes/pagos", icon: IconCreditCard },
+          { titulo: "Clientes por vendedor", href: "/informes/clientes-por-vendedor", icon: IconUserSearch },
           {
             titulo: "Mercado Libre",
             href: "/informes/mercado-libre",
