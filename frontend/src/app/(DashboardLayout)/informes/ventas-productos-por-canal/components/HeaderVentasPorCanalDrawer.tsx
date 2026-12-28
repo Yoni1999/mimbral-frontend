@@ -35,6 +35,7 @@ import SubmitOnEnter from "../../../components/SubmitOnEnter";
 import { MAX_SKUS, ResultadoLista, descargarPlantillaSkus, skusDeExcel, skusDeTexto } from "./listaSkus";
 import { useBarraMovil } from "@/app/(DashboardLayout)/layout/header/BarraMovil";
 import { etiquetaPeriodoCodigo } from "@/app/(DashboardLayout)/utilities/ventas/components/PeriodoMovil";
+import { SelectorFamilia, nombreFamilia, useCatalogoFamilias } from "@/app/(DashboardLayout)/utilities/ventas/components/SelectorFamilia";
 
 export interface FiltrosPorCanal {
   periodo?: "1d" | "7d" | "14d" | "1m" | "3m" | "6m" | "RANGO";
@@ -147,6 +148,7 @@ const HeaderVentasPorCanalDrawer: React.FC<Props> = ({
   const esCelular = useEsCelular();
   // Celular: el período del informe consultado en la barra de arriba.
   useBarraMovil({ subtitulo: etiquetaPeriodoCodigo(currentFilters?.periodo ?? "7d", currentFilters?.fechaInicio, currentFilters?.fechaFin) || undefined });
+  const catalogoFamilias = useCatalogoFamilias();
   const [filters, setFilters] = useState<FiltrosPorCanal>(
     currentFilters || { periodo: "7d" }
   );
@@ -273,6 +275,7 @@ const HeaderVentasPorCanalDrawer: React.FC<Props> = ({
       setAvisoSkus(null);
     } else if (key === "familia") {
       updated.familia = undefined;
+      updated.subfamilia = undefined;
     } else if (key === "subfamilia") {
       updated.subfamilia = undefined;
     }
@@ -501,39 +504,15 @@ const HeaderVentasPorCanalDrawer: React.FC<Props> = ({
                 )}
             </Grid>
 
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Familia"
-                placeholder="Nombre de familia SAP"
-                size="small"
-                value={filters.familia || ""}
-                onChange={(e) =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    familia: e.target.value || undefined,
-                  }))
-                }
-                sx={textFieldSx}
-              />
-            </Grid>
-
-            <Grid item xs={12} md={6}>
-              <TextField
-                fullWidth
-                label="Subfamilia"
-                placeholder="Nombre de subfamilia SAP"
-                size="small"
-                value={filters.subfamilia || ""}
-                onChange={(e) =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    subfamilia: e.target.value || undefined,
-                  }))
-                }
-                sx={textFieldSx}
-              />
-            </Grid>
+            {/* Familia y subfamilia de SAP: el back filtra por CÓDIGO, así que se
+                eligen de la lista (por nombre o código) en vez de escribir el nombre. */}
+            <SelectorFamilia
+              md={6}
+              catalogo={catalogoFamilias}
+              familia={filters.familia}
+              subfamilia={filters.subfamilia}
+              onChange={(v) => setFilters((prev) => ({ ...prev, familia: v.familia, subfamilia: v.subfamilia }))}
+            />
 
             <Grid item xs={12} md={6}>
               <FormControl fullWidth size="small">
@@ -702,14 +681,14 @@ const HeaderVentasPorCanalDrawer: React.FC<Props> = ({
           )}
           {filters.familia && (
             <Chip
-              label={`Familia: ${filters.familia}`}
+              label={`Familia: ${nombreFamilia(catalogoFamilias, filters.familia)}`}
               onDelete={() => handleChipDelete("familia")}
               sx={chipNeutralSx}
             />
           )}
           {filters.subfamilia && (
             <Chip
-              label={`Subfamilia: ${filters.subfamilia}`}
+              label={`Subfamilia: ${nombreFamilia(catalogoFamilias, filters.familia, filters.subfamilia)}`}
               onDelete={() => handleChipDelete("subfamilia")}
               sx={chipNeutralSx}
             />

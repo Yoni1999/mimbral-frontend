@@ -15,6 +15,7 @@ import { BACKEND_URL } from "@/config";
 import CustomTabs from "../components/CustomTabs";
 import * as XLSX from "xlsx";
 import { notifyInfo } from "@/components/ui/toast/notify";
+import { useBusquedaConEnter } from "@/app/(DashboardLayout)/utilities/ventas/components/busquedaServidor";
 
 const limit = 20;
 
@@ -25,6 +26,9 @@ interface FiltroProductos {
   primerNivel?: string;
   categoria?: string;
   subcategoria?: string;
+  /** Códigos SAP de familia y subfamilia. */
+  familia?: string;
+  subfamilia?: string;
   proveedor?: string;
 }
 
@@ -46,13 +50,16 @@ interface ProductoEstancado {
 const ProductosDetenidosPage = () => {
   // Filtros, página y pestaña se recuerdan al cambiar de vista y volver. El
   // período es relativo ("1M", "3M"…) o un rango elegido a mano: va tal cual.
-  const [vista, setVista] = useEstadoVista<{ filters: FiltroProductos; page: number; pestana: number }>(
+  const [vista, setVista] = useEstadoVista<{ filters: FiltroProductos; page: number; pestana: number; busqueda?: string }>(
     "informe-productos-detenidos",
     () => ({ filters: {}, page: 1, pestana: 0 })
   );
   const { filters, page, pestana } = vista;
   const setFilters = (f: FiltroProductos) => setVista((v) => ({ ...v, filters: f }));
   const setPage = (p: number) => setVista((v) => ({ ...v, page: p }));
+  // Búsqueda por SKU o nombre en toda la lista (la hace el back), con Enter.
+  const busqueda = vista.busqueda ?? "";
+  const buscador = useBusquedaConEnter(busqueda, (texto) => setVista((v) => ({ ...v, busqueda: texto, page: 1 })));
 
   useEffect(() => {
     notifyInfo("Informe actualizado a diario", {
@@ -67,6 +74,7 @@ const ProductosDetenidosPage = () => {
     Object.entries(filters).forEach(([key, value]) => {
       if (value) params.append(key, value);
     });
+    if (busqueda) params.append("buscar", busqueda);
     return params;
   };
 
@@ -120,6 +128,7 @@ const ProductosDetenidosPage = () => {
       Object.entries(filters).forEach(([key, value]) => {
         if (value) params.append(key, value);
       });
+      if (busqueda) params.append("buscar", busqueda);
       params.append("sinPaginacion", "true");
 
       const data = await apiJson<any>(`${BACKEND_URL}/api/productos-detenidos?${params}`);
@@ -139,6 +148,7 @@ const ProductosDetenidosPage = () => {
       Object.entries(filters).forEach(([key, value]) => {
         if (value) params.append(key, value);
       });
+      if (busqueda) params.append("buscar", busqueda);
       params.append("sinPaginacion", "true");
 
       const data = await apiJson<any>(`${BACKEND_URL}/api/stock-detenido-ventas?${params}`);
@@ -193,13 +203,12 @@ const ProductosDetenidosPage = () => {
               </Button>
             </Box>
 
-            {loading ? (
-              <Box display="flex" flexDirection="column" alignItems="center" height={200} justifyContent="center">
+            {/* La tabla queda montada mientras carga: así el buscador no desaparece. */}
+            <ProductosEstancadosTable data={productos} etiquetaMargen="% Margen potencial" buscador={buscador} cargando={loading} />
+            {loading && (
+              <Box display="flex" justifyContent="center" py={3}>
                 <CircularProgress />
-                <Typography mt={2} variant="body2" color="text.secondary">Cargando productos...</Typography>
               </Box>
-            ) : (
-              <ProductosEstancadosTable data={productos} etiquetaMargen="% Margen potencial" />
             )}
 
             {totalPages > 1 && !loading && (
@@ -237,13 +246,11 @@ const ProductosDetenidosPage = () => {
               </Button>
             </Box>
 
-            {loadingInactivos ? (
-              <Box display="flex" justifyContent="center" alignItems="center" height={200}>
+            <ProductosEstancadosTable data={stockInactivos} buscador={buscador} cargando={loadingInactivos} />
+            {loadingInactivos && (
+              <Box display="flex" justifyContent="center" py={3}>
                 <CircularProgress />
-                <Typography ml={2} variant="body2" color="text.secondary">Cargando productos detenidos…</Typography>
               </Box>
-            ) : (
-              <ProductosEstancadosTable data={stockInactivos} />
             )}
           </React.Fragment>,
         ]}

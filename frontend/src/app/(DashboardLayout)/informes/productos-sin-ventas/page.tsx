@@ -18,6 +18,7 @@ import ProductosSinVentasTable from './components/ProductosSinVentas';
 import { apiJson } from "@/utils/apiClient";
 import { useCargaDatos } from "@/utils/useCargaDatos";
 import { useEstadoVista } from "@/utils/estadoVista";
+import { useBusquedaConEnter } from "@/app/(DashboardLayout)/utilities/ventas/components/busquedaServidor";
 import { BACKEND_URL } from '@/config';
 import { notifyInfo } from "@/components/ui/toast/notify";
 
@@ -36,6 +37,9 @@ interface FiltroSinVentas {
     primerNivel?: string;
     categoria?: string;
     subcategoria?: string;
+    /** Códigos SAP de familia y subfamilia. */
+    familia?: string;
+    subfamilia?: string;
 }
 
 export interface ProductoSinVentas {
@@ -83,13 +87,16 @@ const ENDPOINT = '/api/informes/productos-sin-ventas';
 const ProductosSinVentasPage: React.FC = () => {
     // Estado principal (tabla de sin ventas). Filtros (también el SKU), página
     // y orden se recuerdan al cambiar de vista y volver.
-    const [vista, setVista] = useEstadoVista<{ filters: FiltroSinVentas; page: number; orden: Order; ordenPor: OrderBy }>(
+    const [vista, setVista] = useEstadoVista<{ filters: FiltroSinVentas; page: number; orden: Order; ordenPor: OrderBy; busqueda?: string }>(
         'informe-sin-ventas',
         () => ({ filters: { minStock: 0 }, page: 1, orden: 'desc', ordenPor: 'stockTotal' })
     );
     const { filters, page, orden, ordenPor } = vista;
     const setFilters = (f: FiltroSinVentas) => setVista((v) => ({ ...v, filters: f }));
     const setPage = (p: number) => setVista((v) => ({ ...v, page: p }));
+    // Búsqueda por nombre o SKU en toda la lista (la hace el back), con Enter.
+    const busqueda = vista.busqueda ?? "";
+    const buscador = useBusquedaConEnter(busqueda, (texto) => setVista((v) => ({ ...v, busqueda: texto, page: 1 })));
     // La exportación también muestra el indicador de carga sobre la tabla.
     const [exportando, setExportando] = useState<boolean>(false);
 
@@ -149,6 +156,9 @@ const ProductosSinVentasPage: React.FC = () => {
         if (filters.primerNivel) params.append('primerNivel', filters.primerNivel);
         if (filters.categoria) params.append('categoria', filters.categoria);
         if (filters.subcategoria) params.append('subcategoria', filters.subcategoria);
+        if (filters.familia) params.append('familia', filters.familia);
+        if (filters.subfamilia) params.append('subfamilia', filters.subfamilia);
+        if (busqueda) params.append('buscar', busqueda);
 
         params.append('page', String(page));
         params.append('pageSize', String(limit));
@@ -235,6 +245,9 @@ const ProductosSinVentasPage: React.FC = () => {
             if (filters.primerNivel) paramsBase.append('primerNivel', filters.primerNivel);
             if (filters.categoria) paramsBase.append('categoria', filters.categoria);
             if (filters.subcategoria) paramsBase.append('subcategoria', filters.subcategoria);
+            if (filters.familia) paramsBase.append('familia', filters.familia);
+            if (filters.subfamilia) paramsBase.append('subfamilia', filters.subfamilia);
+            if (busqueda) paramsBase.append('buscar', busqueda);
             paramsBase.append('orderBy', ordenPor);
             paramsBase.append('order', orden);
 
@@ -330,6 +343,8 @@ const ProductosSinVentasPage: React.FC = () => {
                     `minStock: ${filters.minStock ?? 0}`,
                     `Fecha mínima creación: ${filters.fechaInicio || '-'}`,
                     `Jerarquía: ${(filters.primerNivel || '-')}/${(filters.categoria || '-')}/${(filters.subcategoria || '-')}`,
+                    `Familia/Subfamilia: ${(filters.familia || '-')}/${(filters.subfamilia || '-')}`,
+                    ...(busqueda ? [`Búsqueda: ${busqueda}`] : []),
                     `Fecha: ${new Date().toLocaleString()}`
                 ];
                 let startY = 60;
@@ -526,21 +541,25 @@ const ProductosSinVentasPage: React.FC = () => {
                 )}
             </Box>
 
-            {loading ? (
-                <Box display="flex" justifyContent="center" alignItems="center" height={200}>
-                    <CircularProgress />
-                </Box>
-            ) : skuSalesMode ? (
+            {skuSalesMode && !loading ? (
                 // vista de ventas por SKU cuando la API trae salesLast4Months ----
                 <SalesBySkuTable rows={skuSales} />
             ) : (
+                // La tabla queda montada mientras carga: así el buscador no desaparece.
                 <ProductosSinVentasTable
                     data={data}
                     onSortChange={handleSortChange}
                     ordenActual={orden}
                     ordenPorActual={ordenPor}
                     onOrdenMovil={(campo, o) => setVista((v) => ({ ...v, orden: o, ordenPor: campo }))}
+                    buscador={skuTrim ? undefined : buscador}
+                    cargando={loading}
                 />
+            )}
+            {loading && (
+                <Box display="flex" justifyContent="center" py={3}>
+                    <CircularProgress />
+                </Box>
             )}
 
             {/* Paginación solo para la lista de sin ventas */}

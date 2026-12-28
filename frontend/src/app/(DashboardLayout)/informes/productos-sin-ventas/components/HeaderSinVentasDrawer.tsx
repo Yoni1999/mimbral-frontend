@@ -15,6 +15,7 @@ import { useEsCelular } from "@/app/(DashboardLayout)/utilities/ventas/component
 import { HojaFiltros } from "@/app/(DashboardLayout)/utilities/ventas/components/HojaFiltros";
 import { useBarraMovil } from "@/app/(DashboardLayout)/layout/header/BarraMovil";
 import { etiquetaPeriodoCodigo } from "@/app/(DashboardLayout)/utilities/ventas/components/PeriodoMovil";
+import { SelectorFamilia, nombreFamilia, useCatalogoFamilias } from "@/app/(DashboardLayout)/utilities/ventas/components/SelectorFamilia";
 
 export interface FiltroSinVentas {
     sku?: string;           // filtro exclusivo por SKU
@@ -23,6 +24,9 @@ export interface FiltroSinVentas {
     primerNivel?: string;
     categoria?: string;
     subcategoria?: string;
+    /** Códigos SAP de familia y subfamilia. */
+    familia?: string;
+    subfamilia?: string;
 }
 
 interface Categoria {
@@ -47,6 +51,7 @@ const HeaderSinVentasDrawer: React.FC<Props> = ({ onFilterChange, currentFilters
     // Celular: desde cuándo no se vende, en la barra de arriba.
     useBarraMovil({ subtitulo: currentFilters?.fechaInicio ? `Sin ventas desde ${etiquetaPeriodoCodigo("RANGO", currentFilters.fechaInicio, currentFilters.fechaInicio)}` : undefined });
     const [filters, setFilters] = useState<FiltroSinVentas>(() => currentFilters || { minStock: 0 });
+    const catalogoFamilias = useCatalogoFamilias();
 
     const [primerNiveles, setPrimerNiveles] = useState<Categoria[]>([]);
 
@@ -211,6 +216,20 @@ const HeaderSinVentasDrawer: React.FC<Props> = ({ onFilterChange, currentFilters
                     onDelete={() => applyAndUpdate(f => ({ ...f, subcategoria: undefined }))}
                 />
             )}
+
+            {!skuMode && filters.familia && (
+                <Chip
+                    label={`Familia: ${nombreFamilia(catalogoFamilias, filters.familia)}`}
+                    onDelete={() => applyAndUpdate(f => ({ ...f, familia: undefined, subfamilia: undefined }))}
+                />
+            )}
+
+            {!skuMode && filters.subfamilia && (
+                <Chip
+                    label={`Subfamilia: ${nombreFamilia(catalogoFamilias, filters.familia, filters.subfamilia)}`}
+                    onDelete={() => applyAndUpdate(f => ({ ...f, subfamilia: undefined }))}
+                />
+            )}
         </Box>
     );
 
@@ -314,6 +333,16 @@ const HeaderSinVentasDrawer: React.FC<Props> = ({ onFilterChange, currentFilters
                                     </Select>
                                 </FormControl>
                             </Grid>
+                        )}
+
+                        {/* Familia y subfamilia de SAP: se buscan por nombre o código */}
+                        {!skuMode && (
+                            <SelectorFamilia
+                                catalogo={catalogoFamilias}
+                                familia={filters.familia}
+                                subfamilia={filters.subfamilia}
+                                onChange={(v) => setFilters((prev) => ({ ...prev, familia: v.familia, subfamilia: v.subfamilia }))}
+                            />
                         )}
 
                         {conBotones && (
