@@ -56,6 +56,10 @@ interface Props {
   /** Búsqueda por nombre o SKU: la resuelve el back sobre toda la lista, no solo esta página. */
   busqueda: string;
   onBusquedaChange: (texto: string) => void;
+  /** Aplica lo escrito (Enter). */
+  onBuscar: () => void;
+  /** Mientras carga se ve el buscador y un aviso en vez de las filas. */
+  cargando: boolean;
 }
 
 const StyledTableCell = styled(TableCell)(({ theme }) => ({
@@ -110,6 +114,8 @@ const ProductosVendidos = ({
   ordenPorActual,
   busqueda,
   onBusquedaChange: setBusqueda,
+  onBuscar,
+  cargando,
 }: Props) => {
   const esCelular = useEsCelular();
   const router = useRouter();
@@ -117,7 +123,8 @@ const ProductosVendidos = ({
   // safeData evita errores si data viene undefined/null en el primer render
   const safeData = Array.isArray(data) ? data : [];
   // Ya viene filtrada por el back (parámetro `buscar`).
-  const filteredData = safeData;
+  const filteredData = cargando ? [] : safeData;
+  const textoVacio = cargando ? 'Cargando datos...' : 'No se encontraron productos con ese filtro.';
 
   ///////////// para copiar sku
   const handleCopySku = async (sku: string) => {
@@ -146,6 +153,13 @@ const ProductosVendidos = ({
           sx={{ width: { xs: '100%', sm: 250 } }}
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              onBuscar();
+            }
+          }}
+          helperText="Enter para buscar"
         />
       </Box>
       )}
@@ -153,7 +167,7 @@ const ProductosVendidos = ({
       {esCelular ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
           <BarraListaMovil
-            buscar={{ valor: busqueda, onCambiar: setBusqueda, placeholder: 'Buscar por nombre o SKU' }}
+            buscar={{ valor: busqueda, onCambiar: setBusqueda, onEnviar: onBuscar, placeholder: 'Buscar por nombre o SKU' }}
             orden={{
             opciones: [
               { clave: 'cantidadVendida', titulo: 'Cant. vendida' },
@@ -172,7 +186,7 @@ const ProductosVendidos = ({
             }}
           />
           <TarjetasMovil
-            vacio={busqueda ? 'No se encontraron productos con ese filtro.' : 'Cargando datos...'}
+            vacio={textoVacio}
             filas={filteredData.map((row, i) => ({
               clave: `${row.sku}-${row.nombre}`,
               titulo: row.nombre,
@@ -327,7 +341,7 @@ const ProductosVendidos = ({
               <StyledTableRow>
                 <StyledTableCell colSpan={12} align="center">
                   <Typography variant="body2" color="text.secondary">
-                    {busqueda ? 'No se encontraron productos con ese filtro.' : 'Cargando datos...'}
+                    {textoVacio}
                   </Typography>
                 </StyledTableCell>
               </StyledTableRow>

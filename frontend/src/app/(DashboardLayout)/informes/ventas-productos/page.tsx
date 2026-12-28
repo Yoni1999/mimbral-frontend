@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   Box,
   Typography,
@@ -91,15 +91,18 @@ const InformeVentaPage = () => {
   );
   const { filters, page, orden, ordenPor } = vista;
   const busqueda = vista.busqueda ?? "";
-  // Lo que se escribe se manda al back recién cuando se deja de tipear, y
-  // vuelve a la página 1: la búsqueda es sobre toda la lista.
+  // Lo escrito se manda al back con Enter y vuelve a la página 1: la búsqueda
+  // es sobre toda la lista. Buscar al tipear recargaba con cada letra. Borrar
+  // el campo sí vuelve a la lista completa de inmediato.
   const [textoBusqueda, setTextoBusqueda] = useState(busqueda);
-  useEffect(() => {
-    const texto = textoBusqueda.trim();
-    if (texto === busqueda) return;
-    const t = setTimeout(() => setVista((v) => ({ ...v, busqueda: texto, page: 1 })), 400);
-    return () => clearTimeout(t);
-  }, [textoBusqueda, busqueda, setVista]);
+  const aplicarBusqueda = (texto: string) => {
+    const limpio = texto.trim();
+    if (limpio !== busqueda) setVista((v) => ({ ...v, busqueda: limpio, page: 1 }));
+  };
+  const cambiarTextoBusqueda = (texto: string) => {
+    setTextoBusqueda(texto);
+    if (texto.trim() === "" && busqueda) aplicarBusqueda("");
+  };
   const setFilters = (f: FiltrosVentas) => setVista((v) => ({ ...v, filters: f }));
   const setPage = (p: number) => setVista((v) => ({ ...v, page: p }));
   // La exportación también muestra el indicador de carga sobre la tabla.
@@ -498,19 +501,21 @@ const InformeVentaPage = () => {
         </Box>
       </Box>
 
-      {loading ? (
-        <Box display="flex" justifyContent="center" alignItems="center" height={200}>
+      {/* La tabla queda montada mientras carga: así el buscador no desaparece. */}
+      <ProductosVendidosTable
+        data={productos}
+        onSortChange={handleSortChange}
+        ordenActual={orden}
+        ordenPorActual={ordenPor}
+        busqueda={textoBusqueda}
+        onBusquedaChange={cambiarTextoBusqueda}
+        onBuscar={() => aplicarBusqueda(textoBusqueda)}
+        cargando={loading}
+      />
+      {loading && (
+        <Box display="flex" justifyContent="center" alignItems="center" py={3}>
           <CircularProgress />
         </Box>
-      ) : (
-        <ProductosVendidosTable
-          data={productos}
-          onSortChange={handleSortChange}
-          ordenActual={orden}
-          ordenPorActual={ordenPor}
-          busqueda={textoBusqueda}
-          onBusquedaChange={setTextoBusqueda}
-        />
       )}
 
       {totalPages > 1 && !loading && (
