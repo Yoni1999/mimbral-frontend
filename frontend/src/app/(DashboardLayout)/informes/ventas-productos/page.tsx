@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Box,
   Typography,
@@ -34,6 +34,7 @@ import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { OrderBy } from "@/types/orderBy";
+import { nombreFamilia, useCatalogoFamilias } from "@/app/(DashboardLayout)/utilities/ventas/components/SelectorFamilia";
 
 const limit = 100;
 
@@ -46,6 +47,9 @@ interface FiltrosVentas {
   primerNivel?: string;
   categoria?: string;
   subcategoria?: string;
+  /** Códigos SAP de familia y subfamilia. */
+  familia?: string;
+  subfamilia?: string;
   tipoEnvio?: "todas" | "full" | "colecta";
 }
 
@@ -81,15 +85,28 @@ const mapApiRowToTable = (r: any) => ({
 const InformeVentaPage = () => {
   // Filtros, página y orden se recuerdan al cambiar de vista y volver; el
   // período es relativo ("1D", "7D"…) o un rango a mano: va tal cual.
-  const [vista, setVista] = useEstadoVista<{ filters: FiltrosVentas; page: number; orden: Order; ordenPor: OrderBy }>(
+  const [vista, setVista] = useEstadoVista<{ filters: FiltrosVentas; page: number; orden: Order; ordenPor: OrderBy; busqueda?: string }>(
     "informe-ventas-productos",
     () => ({ filters: { periodo: "1D" }, page: 1, orden: "desc", ordenPor: "cantidadVendida" })
   );
   const { filters, page, orden, ordenPor } = vista;
+  const busqueda = vista.busqueda ?? "";
+  // Lo que se escribe se manda al back recién cuando se deja de tipear, y
+  // vuelve a la página 1: la búsqueda es sobre toda la lista.
+  const [textoBusqueda, setTextoBusqueda] = useState(busqueda);
+  useEffect(() => {
+    const texto = textoBusqueda.trim();
+    if (texto === busqueda) return;
+    const t = setTimeout(() => setVista((v) => ({ ...v, busqueda: texto, page: 1 })), 400);
+    return () => clearTimeout(t);
+  }, [textoBusqueda, busqueda, setVista]);
   const setFilters = (f: FiltrosVentas) => setVista((v) => ({ ...v, filters: f }));
   const setPage = (p: number) => setVista((v) => ({ ...v, page: p }));
   // La exportación también muestra el indicador de carga sobre la tabla.
   const [exportando, setExportando] = useState(false);
+
+  // Nombres de familia y subfamilia para el encabezado del PDF.
+  const catalogoFamilias = useCatalogoFamilias();
 
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [openExportModal, setOpenExportModal] = useState(false);
@@ -130,10 +147,12 @@ const InformeVentaPage = () => {
     }
 
     // forward de otros filtros
-    (["proveedor","primerNivel","categoria","subcategoria"] as const).forEach(k => {
+    (["proveedor","primerNivel","categoria","subcategoria","familia","subfamilia"] as const).forEach(k => {
       const v = (filters as any)[k] as string | undefined;
       if (v) params.append(k, v);
     });
+
+    if (busqueda) params.append("buscar", busqueda);
 
     // tipoEnvio solo si incluye meli y valor válido
     const incluyeMeli = canalCsv ? canalCsv.split(",").includes("meli") : false;
@@ -189,10 +208,13 @@ const InformeVentaPage = () => {
         params.append("periodo", String(periodo).toLowerCase());
       }
 
-      (["proveedor","primerNivel","categoria","subcategoria"] as const).forEach(k => {
+      (["proveedor","primerNivel","categoria","subcategoria","familia","subfamilia"] as const).forEach(k => {
         const v = (filters as any)[k] as string | undefined;
         if (v) params.append(k, v);
       });
+
+      // La exportación lleva la misma búsqueda que la tabla.
+      if (busqueda) params.append("buscar", busqueda);
 
       const incluyeMeli = canalCsv ? canalCsv.split(",").includes("meli") : false;
       if (incluyeMeli && (tipoEnvio === "full" || tipoEnvio === "colecta")) {
@@ -272,6 +294,8 @@ const InformeVentaPage = () => {
     const primerNivel = filters.primerNivel || "N/A";
     const categoria = filters.categoria || "N/A";
     const subcategoria = filters.subcategoria || "N/A";
+    const familia = filters.familia ? nombreFamilia(catalogoFamilias, filters.familia) : "N/A";
+    const subfamilia = filters.subfamilia ? nombreFamilia(catalogoFamilias, filters.familia, filters.subfamilia) : "N/A";
     const tipoEnvio = filters.tipoEnvio || "todas";
 
     const periodoTexto = (() => {
@@ -323,6 +347,8 @@ const InformeVentaPage = () => {
         ["Canal:", canal, "Período:", periodoTexto],
         ["Proveedor:", proveedor, "Primer nivel:", primerNivel],
         ["Categoría:", categoria, "Subcategoría:", subcategoria],
+        ["Familia:", familia, "Subfamilia:", subfamilia],
+        ...(busqueda ? [["Búsqueda:", busqueda, "", ""]] : []),
       ];
 
       // Si canal es MercadoLibre, agregar tipo de envío
@@ -482,6 +508,8 @@ const InformeVentaPage = () => {
           onSortChange={handleSortChange}
           ordenActual={orden}
           ordenPorActual={ordenPor}
+          busqueda={textoBusqueda}
+          onBusquedaChange={setTextoBusqueda}
         />
       )}
 
