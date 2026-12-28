@@ -386,7 +386,8 @@ export function BarraListaMovil({
   exportando = false,
   chips,
 }: {
-  buscar?: { valor: string; onCambiar: (v: string) => void; placeholder?: string };
+  /** `onEnviar`: si viene, la búsqueda se aplica con Enter (o la tecla Buscar del teclado). */
+  buscar?: { valor: string; onCambiar: (v: string) => void; onEnviar?: () => void; placeholder?: string };
   orden?: OrdenLista;
   onExportar?: () => void;
   exportando?: boolean;
@@ -423,6 +424,12 @@ export function BarraListaMovil({
               <InputBase
                 value={buscar.valor}
                 onChange={(e) => buscar.onCambiar(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && buscar.onEnviar) {
+                    e.preventDefault();
+                    buscar.onEnviar();
+                  }
+                }}
                 placeholder={buscar.placeholder ?? "Buscar por nombre o SKU"}
                 inputProps={{ "aria-label": buscar.placeholder ?? "Buscar", type: "search" }}
                 sx={{ flex: 1, minWidth: 0, fontSize: 14.5, color: tinta.primaria }}
