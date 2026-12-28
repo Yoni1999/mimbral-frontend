@@ -11,6 +11,7 @@ import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { ProductoSinVentas } from '../page';
 import { notifySuccess, notifyError } from '@/components/ui/toast/notify';
 import { BarraListaMovil, TarjetasMovil, useEsCelular } from '@/app/(DashboardLayout)/utilities/ventas/components/movil';
+import { BuscadorServidor, enterParaBuscar } from '@/app/(DashboardLayout)/utilities/ventas/components/busquedaServidor';
 
 // Mantener estilos y estructura de tabla como en ProductosMenosRentablesTable
 const PlaceholderImg = 'https://res.cloudinary.com/dhzahos7u/image/upload/v1748960388/producto_sin_imagen_vqaps4.jpg';
@@ -25,6 +26,10 @@ interface Props {
   ordenPorActual: OrderBy;
   /** En celular el orden se elige con campo y dirección a la vez. */
   onOrdenMovil?: (campo: OrderBy, orden: Order) => void;
+  /** Si viene, la búsqueda la hace el back sobre toda la lista y se aplica con Enter. */
+  buscador?: BuscadorServidor;
+  /** Mientras carga el buscador sigue visible y las filas muestran un aviso. */
+  cargando?: boolean;
 }
 
 const StyledTableCell = styled('td')(({ theme }) => ({
@@ -73,18 +78,22 @@ export const copyToClipboard = async (text: string): Promise<boolean> => {
 };
 /////////////
 
-const ProductosSinVentasTable: React.FC<Props> = ({ data, onSortChange, ordenActual, ordenPorActual, onOrdenMovil }) => {
+const ProductosSinVentasTable: React.FC<Props> = ({ data, onSortChange, ordenActual, ordenPorActual, onOrdenMovil, buscador, cargando = false }) => {
   const esCelular = useEsCelular();
   const router = useRouter();
   const [busqueda, setBusqueda] = useState('');
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const [skuOpen, setSkuOpen] = useState<string>('');
 
+  // Con buscador la búsqueda la resuelve el back sobre toda la lista.
   const filteredData = useMemo(() =>
-    data.filter((p) =>
+    cargando ? [] : buscador ? data : data.filter((p) =>
       (p.nombre || '').toLowerCase().includes(busqueda.toLowerCase()) ||
       (p.itemCode || '').toLowerCase().includes(busqueda.toLowerCase())
-    ), [data, busqueda]);
+    ), [data, busqueda, buscador, cargando]);
+  const textoVacio = cargando
+    ? 'Cargando datos...'
+    : (buscador?.texto || busqueda) ? 'No se encontraron productos con ese filtro.' : 'Sin datos disponibles...';
 
   const handleSort = (campo: OrderBy) => () => onSortChange(campo);
 
@@ -129,34 +138,39 @@ const ProductosSinVentasTable: React.FC<Props> = ({ data, onSortChange, ordenAct
         Productos sin ventas
       </Typography>
 
-      {/* <Box mb={2}>
-        <TextField
-          label="Buscar por nombre o SKU"
-          variant="outlined"
-          size="small"
-          sx={{ width: 280 }}
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
-        />
-      </Box> */}
+      {buscador && !esCelular && (
+        <Box mb={2}>
+          <TextField
+            label="Buscar por nombre o SKU"
+            variant="outlined"
+            size="small"
+            sx={{ width: 280 }}
+            value={buscador.texto}
+            onChange={(e) => buscador.cambiar(e.target.value)}
+            onKeyDown={enterParaBuscar(buscador)}
+            helperText="Enter para buscar"
+          />
+        </Box>
+      )}
 
       {esCelular ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          {onOrdenMovil && (
+          {(onOrdenMovil || buscador) && (
             <BarraListaMovil
-              orden={{
+              buscar={buscador ? { valor: buscador.texto, onCambiar: buscador.cambiar, onEnviar: buscador.enviar, placeholder: 'Buscar por nombre o SKU' } : undefined}
+              orden={onOrdenMovil ? {
                 opciones: [
                   { clave: 'stockTotal', titulo: 'Stock total' },
                   { clave: 'createDate', titulo: 'Fecha creación' },
                 ],
                 clave: ordenPorActual,
                 direccion: ordenActual,
-                onCambiar: (clave, direccion) => onOrdenMovil(clave as OrderBy, direccion),
-              }}
+                onCambiar: (clave, direccion) => onOrdenMovil?.(clave as OrderBy, direccion),
+              } : undefined}
             />
           )}
           <TarjetasMovil
-            vacio={busqueda ? 'No se encontraron productos con ese filtro.' : 'Sin datos disponibles...'}
+            vacio={textoVacio}
             filas={filteredData.map((row, idx) => ({
               clave: `${row.itemCode}-${idx}`,
               titulo: row.nombre,
@@ -303,7 +317,7 @@ const ProductosSinVentasTable: React.FC<Props> = ({ data, onSortChange, ordenAct
               <StyledTableRow>
                 <StyledTableCell colSpan={12} style={{ textAlign: 'center' }}>
                   <Typography variant="body2" color="text.secondary">
-                    {busqueda ? 'No se encontraron productos con ese filtro.' : 'Sin datos disponibles...'}
+                    {textoVacio}
                   </Typography>
                 </StyledTableCell>
               </StyledTableRow>

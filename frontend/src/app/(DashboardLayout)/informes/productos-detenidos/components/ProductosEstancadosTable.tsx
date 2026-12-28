@@ -9,6 +9,7 @@ import { CheckCircle, Warning, Cancel } from '@mui/icons-material';
 import * as XLSX from 'xlsx';
 import { saveAs } from 'file-saver';
 import { BarraListaMovil, TarjetasMovil, useEsCelular } from '@/app/(DashboardLayout)/utilities/ventas/components/movil';
+import { BuscadorServidor, enterParaBuscar } from '@/app/(DashboardLayout)/utilities/ventas/components/busquedaServidor';
 import { formatoPesos, formatoPorcentaje } from '@/app/(DashboardLayout)/utilities/ventas/components/estilo';
 
 type ProductoEstancado = {
@@ -51,9 +52,15 @@ const isFechaValida = (fecha: string | null): boolean => {
 const ProductosEstancadosTable = ({
   data = [],
   etiquetaMargen = '% Margen',
+  buscador,
+  cargando = false,
 }: {
   data: ProductoEstancado[];
   etiquetaMargen?: string;
+  /** Si viene, la búsqueda la hace el back sobre toda la lista y se aplica con Enter. */
+  buscador?: BuscadorServidor;
+  /** Mientras carga el buscador sigue visible y las filas muestran un aviso. */
+  cargando?: boolean;
 }) => {
   const [sortBy, setSortBy] = useState<SortKey>('DiasSinVenta');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
@@ -69,13 +76,18 @@ const ProductosEstancadosTable = ({
     }
   };
 
+  const textoBusqueda = buscador ? buscador.texto : searchTerm;
+  const cambiarBusqueda = buscador ? buscador.cambiar : setSearchTerm;
+  const textoVacio = cargando ? 'Cargando productos...' : 'No se encontraron productos con ese criterio de búsqueda.';
+
   const filteredData = useMemo(() => {
+    if (buscador || cargando) return cargando ? [] : data;
     const lowerSearch = searchTerm.toLowerCase();
     return data.filter(item =>
       item.SKU.toLowerCase().includes(lowerSearch) ||
       item.Producto.toLowerCase().includes(lowerSearch)
     );
-  }, [data, searchTerm]);
+  }, [data, searchTerm, buscador, cargando]);
 
   const sortedData = useMemo(() => {
     return [...filteredData].sort((a, b) => {
@@ -144,8 +156,10 @@ const ProductosEstancadosTable = ({
             variant="outlined"
             sx={{ width: { xs: '100%', sm: 'auto' } }}
             label="Buscar SKU o nombre"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            value={textoBusqueda}
+            onChange={(e) => cambiarBusqueda(e.target.value)}
+            onKeyDown={buscador ? enterParaBuscar(buscador) : undefined}
+            helperText={buscador ? 'Enter para buscar' : undefined}
           />
           <Button variant="contained" onClick={exportToExcel}>
             Exportar a Excel
@@ -157,7 +171,7 @@ const ProductosEstancadosTable = ({
       {esCelular ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
           <BarraListaMovil
-            buscar={{ valor: searchTerm, onCambiar: setSearchTerm, placeholder: 'Buscar SKU o nombre' }}
+            buscar={{ valor: textoBusqueda, onCambiar: cambiarBusqueda, onEnviar: buscador?.enviar, placeholder: 'Buscar SKU o nombre' }}
             onExportar={exportToExcel}
             orden={{
             opciones: [
@@ -180,7 +194,7 @@ const ProductosEstancadosTable = ({
             }}
           />
           <TarjetasMovil
-            vacio="No se encontraron productos con ese criterio de búsqueda."
+            vacio={textoVacio}
             filas={sortedData.map((row, idx) => ({
               clave: `${row.SKU}-${idx}`,
               titulo: row.Producto,
@@ -279,7 +293,7 @@ const ProductosEstancadosTable = ({
               <TableRow>
                 <TableCell colSpan={11}>
                   <Typography align="center" color="text.secondary" py={2}>
-                    No se encontraron productos con ese criterio de búsqueda.
+                    {textoVacio}
                   </Typography>
                 </TableCell>
               </TableRow>

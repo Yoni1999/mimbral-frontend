@@ -10,6 +10,7 @@ import {
 import { styled } from '@mui/material/styles';
 import { notifySuccess, notifyError } from '@/components/ui/toast/notify';
 import { BarraListaMovil, TarjetasMovil, useEsCelular } from '@/app/(DashboardLayout)/utilities/ventas/components/movil';
+import { BuscadorServidor, enterParaBuscar } from '@/app/(DashboardLayout)/utilities/ventas/components/busquedaServidor';
 import { formatoMonto, formatoPorcentaje } from '@/app/(DashboardLayout)/utilities/ventas/components/estilo';
 
 // Si ya existen estos helpers, impórtalos como en ventas:
@@ -41,6 +42,10 @@ interface Props {
   onSortChange: (campo: OrderBy) => void;
   ordenActual: Order;
   ordenPorActual: OrderBy;
+  /** Si viene, la búsqueda la hace el back sobre toda la lista y se aplica con Enter. */
+  buscador?: BuscadorServidor;
+  /** Mientras carga el buscador sigue visible y las filas muestran un aviso. */
+  cargando?: boolean;
 }
 
 const PlaceholderImg = 'https://res.cloudinary.com/dhzahos7u/image/upload/v1748960388/producto_sin_imagen_vqaps4.jpg';
@@ -91,15 +96,19 @@ export const copyToClipboard = async (text: string): Promise<boolean> => {
 };
 /////////////
 
-const ProductosMenosRentablesTable: React.FC<Props> = ({ data, onSortChange, ordenActual, ordenPorActual }) => {
-  const [busqueda, setBusqueda] = useState('');
+const ProductosMenosRentablesTable: React.FC<Props> = ({ data, onSortChange, ordenActual, ordenPorActual, buscador, cargando = false }) => {
+  const [busquedaLocal, setBusquedaLocal] = useState('');
+  const busqueda = buscador ? buscador.texto : busquedaLocal;
+  const setBusqueda = buscador ? buscador.cambiar : setBusquedaLocal;
   const esCelular = useEsCelular();
   const router = useRouter();
 
-  const filteredData = data.filter((p) =>
+  // Con buscador la búsqueda la resuelve el back sobre toda la lista.
+  const filteredData = cargando ? [] : buscador ? data : data.filter((p) =>
     p.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
     p.sku.toLowerCase().includes(busqueda.toLowerCase())
   );
+  const textoVacio = cargando ? 'Cargando datos...' : 'No se encontraron productos con ese filtro.';
 
   ///////////// para copiar sku
   const handleCopySku = async (sku: string) => {
@@ -127,6 +136,8 @@ const ProductosMenosRentablesTable: React.FC<Props> = ({ data, onSortChange, ord
           sx={{ width: { xs: '100%', sm: 280 } }}
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
+          onKeyDown={buscador ? enterParaBuscar(buscador) : undefined}
+          helperText={buscador ? 'Enter para buscar' : undefined}
         />
       </Box>
       )}
@@ -134,7 +145,7 @@ const ProductosMenosRentablesTable: React.FC<Props> = ({ data, onSortChange, ord
       {esCelular ? (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
           <BarraListaMovil
-            buscar={{ valor: busqueda, onCambiar: setBusqueda, placeholder: 'Buscar por nombre o SKU' }}
+            buscar={{ valor: busqueda, onCambiar: setBusqueda, onEnviar: buscador?.enviar, placeholder: 'Buscar por nombre o SKU' }}
             orden={{
             opciones: [
               { clave: 'margenBruto', titulo: 'Margen bruto' },
@@ -152,7 +163,7 @@ const ProductosMenosRentablesTable: React.FC<Props> = ({ data, onSortChange, ord
             }}
           />
           <TarjetasMovil
-            vacio={busqueda ? 'No se encontraron productos con ese filtro.' : 'Cargando datos...'}
+            vacio={textoVacio}
             filas={filteredData.map((row, idx) => ({
               clave: row.sku + idx,
               titulo: row.nombre,
@@ -301,7 +312,7 @@ const ProductosMenosRentablesTable: React.FC<Props> = ({ data, onSortChange, ord
               <StyledTableRow>
                 <StyledTableCell colSpan={12} style={{ textAlign: 'center' }}>
                   <Typography variant="body2" color="text.secondary">
-                    {busqueda ? 'No se encontraron productos con ese filtro.' : 'Cargando datos...'}
+                    {textoVacio}
                   </Typography>
                 </StyledTableCell>
               </StyledTableRow>

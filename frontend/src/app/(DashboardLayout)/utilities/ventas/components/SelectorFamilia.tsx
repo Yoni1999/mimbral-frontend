@@ -60,6 +60,8 @@ interface Props {
   familia?: string;
   subfamilia?: string;
   onChange: (valor: { familia?: string; subfamilia?: string }) => void;
+  /** Ancho en pantallas medianas (columnas de Grid); por defecto ocupa la fila. */
+  md?: number;
 }
 
 /**
@@ -67,7 +69,7 @@ interface Props {
  * código, o se escribe el código y Enter: con un código de subfamilia
  * (6 dígitos, ej. 125003) quedan elegidas la subfamilia y su familia.
  */
-export function SelectorFamilia({ catalogo, familia, subfamilia, onChange }: Props) {
+export function SelectorFamilia({ catalogo, familia, subfamilia, onChange, md }: Props) {
   const todasSub = React.useMemo(
     () => catalogo.flatMap((f) => f.subfamilias.map((s) => ({ ...s, familia: f.codigo }))),
     [catalogo]
@@ -89,7 +91,7 @@ export function SelectorFamilia({ catalogo, familia, subfamilia, onChange }: Pro
 
   return (
     <>
-      <Grid item xs={12}>
+      <Grid item xs={12} md={md}>
         <Autocomplete<OpcionFamilia, false, false, true>
           freeSolo
           size="small"
@@ -112,7 +114,7 @@ export function SelectorFamilia({ catalogo, familia, subfamilia, onChange }: Pro
           )}
         />
       </Grid>
-      <Grid item xs={12}>
+      <Grid item xs={12} md={md}>
         <Autocomplete<OpcionFamilia, false, false, true>
           freeSolo
           size="small"

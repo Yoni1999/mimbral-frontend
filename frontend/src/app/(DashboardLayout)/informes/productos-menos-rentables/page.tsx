@@ -19,6 +19,7 @@ import autoTable from 'jspdf-autotable';
 import { apiJson } from "@/utils/apiClient";
 import { useCargaDatos } from "@/utils/useCargaDatos";
 import { useEstadoVista } from "@/utils/estadoVista";
+import { useBusquedaConEnter } from "@/app/(DashboardLayout)/utilities/ventas/components/busquedaServidor";
 import { BACKEND_URL } from "@/config";
 import { notifyInfo } from "@/components/ui/toast/notify";
 import { useBarraMovil } from "@/app/(DashboardLayout)/layout/header/BarraMovil";
@@ -37,6 +38,9 @@ interface FiltroVentas {
     primerNivel?: string;
     categoria?: string;
     subcategoria?: string;
+    /** Códigos SAP de familia y subfamilia (los elige el panel de filtros). */
+    familia?: string;
+    subfamilia?: string;
     tipoEnvio?: 'full' | 'colecta' | 'todas';
 }
 
@@ -62,7 +66,7 @@ const limit = 20;
 const ProductosMenosRentablesPage: React.FC = () => {
     // Estado. Filtros, página y orden se recuerdan al cambiar de vista y
     // volver; el período es relativo ("7D", "1M"…) o un rango a mano: va tal cual.
-    const [vista, setVista] = useEstadoVista<{ filters: FiltroVentas; page: number; orden: Order; ordenPor: OrderBy }>(
+    const [vista, setVista] = useEstadoVista<{ filters: FiltroVentas; page: number; orden: Order; ordenPor: OrderBy; busqueda?: string }>(
         'informe-menos-rentables',
         () => ({ filters: { periodo: '7D' }, page: 1, orden: 'asc', ordenPor: 'margenBruto' })
     );
@@ -71,6 +75,9 @@ const ProductosMenosRentablesPage: React.FC = () => {
     useBarraMovil({ subtitulo: etiquetaPeriodoCodigo(filters.periodo, filters.fechaInicio, filters.fechaFin) || undefined });
     const setFilters = (f: FiltroVentas) => setVista((v) => ({ ...v, filters: f }));
     const setPage = (p: number) => setVista((v) => ({ ...v, page: p }));
+    // Búsqueda por nombre o SKU en toda la lista (la hace el back), con Enter.
+    const busqueda = vista.busqueda ?? "";
+    const buscador = useBusquedaConEnter(busqueda, (texto) => setVista((v) => ({ ...v, busqueda: texto, page: 1 })));
     // La exportación también muestra el indicador de carga sobre la tabla.
     const [exportando, setExportando] = useState<boolean>(false);
 
@@ -144,6 +151,9 @@ const ProductosMenosRentablesPage: React.FC = () => {
         if (filters.primerNivel) params.append("primerNivel", filters.primerNivel);
         if (filters.categoria) params.append("categoria", filters.categoria);
         if (filters.subcategoria) params.append("subcategoria", filters.subcategoria);
+        if (filters.familia) params.append("familia", filters.familia);
+        if (filters.subfamilia) params.append("subfamilia", filters.subfamilia);
+        if (busqueda) params.append("buscar", busqueda);
 
         // paginación según tu componente
         params.append("page", String(page));
@@ -314,6 +324,9 @@ const ProductosMenosRentablesPage: React.FC = () => {
             if (filters.primerNivel) base.append("primerNivel", filters.primerNivel);
             if (filters.categoria) base.append("categoria", filters.categoria);
             if (filters.subcategoria) base.append("subcategoria", filters.subcategoria);
+            if (filters.familia) base.append("familia", filters.familia);
+            if (filters.subfamilia) base.append("subfamilia", filters.subfamilia);
+            if (busqueda) base.append("buscar", busqueda);
             base.append("orderBy", orderByMap[ordenPor] ?? "Rentabilidad_Total");
             base.append("order", orden === "asc" ? "asc" : "desc");
 
@@ -595,17 +608,19 @@ const ProductosMenosRentablesPage: React.FC = () => {
                 </Box>
             </Box>
 
-            {loading ? (
-                <Box display="flex" justifyContent="center" alignItems="center" height={200}>
+            {/* La tabla queda montada mientras carga: así el buscador no desaparece. */}
+            <ProductosMenosRentablesTable
+                data={productos}
+                onSortChange={handleSortChange}
+                ordenActual={orden}
+                ordenPorActual={ordenPor}
+                buscador={buscador}
+                cargando={loading}
+            />
+            {loading && (
+                <Box display="flex" justifyContent="center" py={3}>
                     <CircularProgress />
                 </Box>
-            ) : (
-                <ProductosMenosRentablesTable
-                    data={productos}
-                    onSortChange={handleSortChange}
-                    ordenActual={orden}
-                    ordenPorActual={ordenPor}
-                />
             )}
 
             {totalPages > 1 && !loading && (

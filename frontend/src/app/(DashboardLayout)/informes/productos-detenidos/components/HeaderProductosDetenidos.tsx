@@ -17,6 +17,7 @@ import { useEsCelular } from "@/app/(DashboardLayout)/utilities/ventas/component
 import { HojaFiltros } from "@/app/(DashboardLayout)/utilities/ventas/components/HojaFiltros";
 import { useBarraMovil } from "@/app/(DashboardLayout)/layout/header/BarraMovil";
 import { etiquetaPeriodoCodigo } from "@/app/(DashboardLayout)/utilities/ventas/components/PeriodoMovil";
+import { SelectorFamilia, nombreFamilia, useCatalogoFamilias } from "@/app/(DashboardLayout)/utilities/ventas/components/SelectorFamilia";
 
 // --- INTERFACES (Moved out from within the component for clarity) ---
 interface FiltroProductos {
@@ -26,6 +27,9 @@ interface FiltroProductos {
   primerNivel?: string | undefined;
   categoria?: string | undefined;
   subcategoria?: string | undefined;
+  /** Códigos SAP de familia y subfamilia. */
+  familia?: string | undefined;
+  subfamilia?: string | undefined;
   proveedor?: string | undefined;
   almacenes?: string[]; // Add almacenes to the filter interface
 }
@@ -61,6 +65,7 @@ const HeaderProductosDrawer: React.FC<Props> = ({ onFilterChange, currentFilters
   // Parte de los filtros vigentes (al volver a la vista muestra lo consultado);
   // sin ellos, "1M" y sin almacenes como siempre.
   const [filters, setFilters] = useState<FiltroProductos>(() => ({ periodo: "1M", almacenes: [], ...currentFilters }));
+  const catalogoFamilias = useCatalogoFamilias();
 
   const [primerNiveles, setPrimerNiveles] = useState<Categoria[]>([]);
 
@@ -206,6 +211,11 @@ const HeaderProductosDrawer: React.FC<Props> = ({ onFilterChange, currentFilters
       updated.periodo = "1M";
       updated.fechaInicio = undefined;
       updated.fechaFin = undefined;
+    } else if (key === "familia") {
+      updated.familia = undefined;
+      updated.subfamilia = undefined;
+    } else if (key === "subfamilia") {
+      updated.subfamilia = undefined;
     } else if (key === "primerNivel" || key === "categoria" || key === "subcategoria" || key === "proveedor") {
       // Antes este caso no hacía nada y el chip no se podía quitar.
       updated[key] = undefined;
@@ -466,6 +476,14 @@ const HeaderProductosDrawer: React.FC<Props> = ({ onFilterChange, currentFilters
               </Grid>
             )}
 
+            {/* Familia y subfamilia de SAP: se buscan por nombre o código */}
+            <SelectorFamilia
+              catalogo={catalogoFamilias}
+              familia={filters.familia}
+              subfamilia={filters.subfamilia}
+              onChange={(v) => setFilters((prev) => ({ ...prev, familia: v.familia, subfamilia: v.subfamilia }))}
+            />
+
             {/* Buttons */}
             {conBotones && (
               <Grid item xs={12} display="flex" justifyContent="space-between">
@@ -498,6 +516,12 @@ const HeaderProductosDrawer: React.FC<Props> = ({ onFilterChange, currentFilters
           )}
           {filters.subcategoria && (
             <Chip label={`Subcategoría: ${subcategorias.find(p => p.codigo === filters.subcategoria)?.nombre}`} onDelete={() => handleChipDelete("subcategoria")} />
+          )}
+          {filters.familia && (
+            <Chip label={`Familia: ${nombreFamilia(catalogoFamilias, filters.familia)}`} onDelete={() => handleChipDelete("familia")} />
+          )}
+          {filters.subfamilia && (
+            <Chip label={`Subfamilia: ${nombreFamilia(catalogoFamilias, filters.familia, filters.subfamilia)}`} onDelete={() => handleChipDelete("subfamilia")} />
           )}
           {filters.almacenes && filters.almacenes.length > 0 && (
             // Render a chip for each selected almacen
