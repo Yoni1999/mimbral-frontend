@@ -1,7 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Table,
   TableBody,
@@ -53,6 +53,9 @@ interface Props {
   onSortChange: (campo: OrderBy) => void;
   ordenActual: Order;
   ordenPorActual: OrderBy;
+  /** Búsqueda por nombre o SKU: la resuelve el back sobre toda la lista, no solo esta página. */
+  busqueda: string;
+  onBusquedaChange: (texto: string) => void;
 }
 
 const StyledTableCell = styled(TableCell)(({ theme }) => ({
@@ -105,17 +108,16 @@ const ProductosVendidos = ({
   onSortChange,
   ordenActual,
   ordenPorActual,
+  busqueda,
+  onBusquedaChange: setBusqueda,
 }: Props) => {
-  const [busqueda, setBusqueda] = useState('');
   const esCelular = useEsCelular();
   const router = useRouter();
 
   // safeData evita errores si data viene undefined/null en el primer render
   const safeData = Array.isArray(data) ? data : [];
-  const filteredData = safeData.filter((producto) =>
-    producto.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
-    producto.sku.toLowerCase().includes(busqueda.toLowerCase())
-  );
+  // Ya viene filtrada por el back (parámetro `buscar`).
+  const filteredData = safeData;
 
   ///////////// para copiar sku
   const handleCopySku = async (sku: string) => {

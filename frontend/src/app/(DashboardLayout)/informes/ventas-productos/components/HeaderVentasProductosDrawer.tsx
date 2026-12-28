@@ -16,6 +16,7 @@ import { useEsCelular } from "@/app/(DashboardLayout)/utilities/ventas/component
 import { HojaFiltros } from "@/app/(DashboardLayout)/utilities/ventas/components/HojaFiltros";
 import { useBarraMovil } from "@/app/(DashboardLayout)/layout/header/BarraMovil";
 import { etiquetaPeriodoCodigo } from "@/app/(DashboardLayout)/utilities/ventas/components/PeriodoMovil";
+import { SelectorFamilia, nombreFamilia, useCatalogoFamilias } from "@/app/(DashboardLayout)/utilities/ventas/components/SelectorFamilia";
 
 // Interfaces moved out for clarity
 interface FiltroVentas {
@@ -28,6 +29,9 @@ interface FiltroVentas {
   primerNivel?: string;
   categoria?: string;
   subcategoria?: string;
+  /** Códigos SAP (OITM.U_Nombre_Fam / U_Nombre_SubFam). */
+  familia?: string;
+  subfamilia?: string;
   // CAMBIO 1: Renombrar a 'tipoEnvio' y usar literales de string en minúscula
   tipoEnvio?: 'full' | 'colecta' | 'todas';
 }
@@ -108,6 +112,7 @@ const HeaderVentasProductosDrawer: React.FC<Props> = ({ onFilterChange, currentF
   });
 
   const [primerNiveles, setPrimerNiveles] = useState<Categoria[]>([]);
+  const catalogoFamilias = useCatalogoFamilias();
   const [proveedores, setProveedores] = useState<Proveedor[]>([]);
   const [proveedorSearchInput, setProveedorSearchInput] = useState("");
   const [loadingProveedores, setLoadingProveedores] = useState(false);
@@ -256,6 +261,11 @@ const HeaderVentasProductosDrawer: React.FC<Props> = ({ onFilterChange, currentF
         updated.subcategoria = undefined;
     } else if (key === "subcategoria") {
         updated.subcategoria = undefined;
+    } else if (key === "familia") {
+        updated.familia = undefined;
+        updated.subfamilia = undefined;
+    } else if (key === "subfamilia") {
+        updated.subfamilia = undefined;
     } else if (key === "tipoEnvio") { // CAMBIO 7: Nuevo caso para 'tipoEnvio'
         delete updated.tipoEnvio;
     } else if (key === "fechaInicio" || key === "fechaFin") {
@@ -439,6 +449,14 @@ const HeaderVentasProductosDrawer: React.FC<Props> = ({ onFilterChange, currentF
               </Grid>
             )}
 
+            {/* Familia y subfamilia de SAP: se buscan por nombre o código */}
+            <SelectorFamilia
+              catalogo={catalogoFamilias}
+              familia={filters.familia}
+              subfamilia={filters.subfamilia}
+              onChange={(v) => setFilters((prev) => ({ ...prev, familia: v.familia, subfamilia: v.subfamilia }))}
+            />
+
             {conBotones && (
               <Grid item xs={12} display="flex" justifyContent="space-between">
                 <Button variant="outlined" onClick={handleClear}>Limpiar</Button>
@@ -490,6 +508,18 @@ const HeaderVentasProductosDrawer: React.FC<Props> = ({ onFilterChange, currentF
             <Chip
                 label={`Subcategoría: ${subcategorias.find(sc => sc.codigo === filters.subcategoria)?.nombre || filters.subcategoria}`}
                 onDelete={() => handleChipDelete("subcategoria")}
+            />
+          )}
+          {filters.familia && (
+            <Chip
+                label={`Familia: ${nombreFamilia(catalogoFamilias, filters.familia)}`}
+                onDelete={() => handleChipDelete("familia")}
+            />
+          )}
+          {filters.subfamilia && (
+            <Chip
+                label={`Subfamilia: ${nombreFamilia(catalogoFamilias, filters.familia, filters.subfamilia)}`}
+                onDelete={() => handleChipDelete("subfamilia")}
             />
           )}
           {filters.periodo === "RANGO" && filters.fechaInicio && filters.fechaFin && (
